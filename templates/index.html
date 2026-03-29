@@ -217,11 +217,214 @@
       color: #fff;
       font-weight: 600;
     }
+
+    /* ── Chat panel ────────────────────────────────────────────────────── */
+    .chat-overlay {
+      position: fixed;
+      top: 0; right: 0; bottom: 0;
+      width: 360px;
+      background: #111116;
+      border-left: 1px solid #2a2a35;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+      z-index: 100;
+    }
+
+    .chat-overlay.open { transform: translateX(0); }
+
+    .chat-header {
+      display: flex;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid #2a2a35;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .chat-header h3 {
+      flex: 1;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .chat-tab {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid #2a2a35;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+    }
+
+    .chat-tab.active { background: #2a2a35; color: #fff; }
+
+    .chat-close {
+      font-size: 1rem;
+      background: none;
+      border: none;
+      color: #666;
+      cursor: pointer;
+      padding: 0 0.25rem;
+      line-height: 1;
+    }
+
+    .chat-close:hover { color: #fff; }
+
+    /* messages area */
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .chat-msg {
+      max-width: 88%;
+      padding: 0.5rem 0.75rem;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .chat-msg.user {
+      align-self: flex-end;
+      background: #2a2a45;
+      color: #e8e8f0;
+    }
+
+    .chat-msg.assistant {
+      align-self: flex-start;
+      background: #1e1e28;
+      color: #e8e8f0;
+      position: relative;
+    }
+
+    .save-btn {
+      display: inline-block;
+      margin-top: 0.4rem;
+      font-size: 0.72rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 5px;
+      border: 1px solid #3a3a50;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+    }
+
+    .save-btn:hover { background: #2a2a35; color: #fff; }
+    .save-btn.saved { color: #4ec9b0; border-color: #4ec9b0; cursor: default; }
+
+    .chat-typing {
+      align-self: flex-start;
+      font-size: 0.78rem;
+      color: #555;
+      padding: 0.25rem 0.75rem;
+    }
+
+    /* input row */
+    .chat-input-row {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      border-top: 1px solid #2a2a35;
+      flex-shrink: 0;
+    }
+
+    .chat-input-row textarea {
+      flex: 1;
+      background: #0d0d0f;
+      border: 1px solid #2a2a35;
+      border-radius: 8px;
+      color: #e8e8f0;
+      font-size: 0.82rem;
+      padding: 0.4rem 0.6rem;
+      resize: none;
+      font-family: inherit;
+      line-height: 1.4;
+      max-height: 80px;
+    }
+
+    .chat-input-row textarea:focus { outline: none; border-color: #555; }
+
+    .chat-send {
+      background: #c97cf8;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.8rem;
+      padding: 0.4rem 0.75rem;
+      cursor: pointer;
+      font-weight: 600;
+      align-self: flex-end;
+    }
+
+    .chat-send:hover { background: #b56de0; }
+    .chat-send:disabled { opacity: 0.4; cursor: default; }
+
+    /* suggestions list */
+    .suggestions-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .suggestion-item {
+      background: #1e1e28;
+      border-radius: 8px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      position: relative;
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+    }
+
+    .suggestion-item p { flex: 1; }
+
+    .suggestion-date {
+      font-size: 0.7rem;
+      color: #555;
+      margin-top: 0.2rem;
+    }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: #555;
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .del-btn:hover { color: #e05555; }
+
+    .no-suggestions {
+      text-align: center;
+      color: #555;
+      font-size: 0.82rem;
+      padding: 2rem 0;
+    }
   </style>
 </head>
 <body>
 
-  <h1>AI Usage Tracker</h1>
+  <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.1rem">
+    <h1>AI Usage Tracker</h1>
+    <button class="btn" id="chat-toggle" style="font-size:0.8rem; padding:0.3rem 0.8rem">Chat</button>
+  </div>
   <p class="subtitle" id="date-label">Loading…</p>
 
   <div class="grid">
@@ -275,6 +478,30 @@
       <div id="range-no-data" class="no-data" style="display:none">No data for this range.</div>
     </div>
 
+  </div>
+
+  <!-- ── Chat panel ──────────────────────────────────────────────────────── -->
+  <div class="chat-overlay" id="chat-panel">
+    <div class="chat-header">
+      <h3>AI Assistant</h3>
+      <button class="chat-tab active" id="tab-chat">Chat</button>
+      <button class="chat-tab" id="tab-suggestions">Suggestions</button>
+      <button class="chat-close" id="chat-close">✕</button>
+    </div>
+
+    <!-- Chat view -->
+    <div id="view-chat" style="display:flex; flex-direction:column; flex:1; min-height:0">
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="chat-input-row">
+        <textarea id="chat-input" rows="2" placeholder="Ask about your usage…"></textarea>
+        <button class="chat-send" id="chat-send">Send</button>
+      </div>
+    </div>
+
+    <!-- Suggestions view -->
+    <div id="view-suggestions" style="display:none; flex-direction:column; flex:1; min-height:0">
+      <div class="suggestions-list" id="suggestions-list"></div>
+    </div>
   </div>
 
   <script>
@@ -554,6 +781,270 @@
       loadToday();
       loadHistory(activedays);
     }, 30_000);
+
+    // ── Chat panel ───────────────────────────────────────────────────────────
+
+    const chatPanel    = document.getElementById("chat-panel");
+    const chatMessages = document.getElementById("chat-messages");
+    const chatInput    = document.getElementById("chat-input");
+    const chatSend     = document.getElementById("chat-send");
+
+    let chatHistory = [];
+    let streaming   = false;
+
+    // open / close
+    document.getElementById("chat-toggle").addEventListener("click", () => {
+      chatPanel.classList.toggle("open");
+      if (chatPanel.classList.contains("open") && chatHistory.length === 0) {
+        greetUser();
+      }
+    });
+    document.getElementById("chat-close").addEventListener("click", () => {
+      chatPanel.classList.remove("open");
+    });
+
+    // tabs
+    document.getElementById("tab-chat").addEventListener("click", () => {
+      document.getElementById("tab-chat").classList.add("active");
+      document.getElementById("tab-suggestions").classList.remove("active");
+      document.getElementById("view-chat").style.display = "flex";
+      document.getElementById("view-suggestions").style.display = "none";
+    });
+    document.getElementById("tab-suggestions").addEventListener("click", () => {
+      document.getElementById("tab-suggestions").classList.add("active");
+      document.getElementById("tab-chat").classList.remove("active");
+      document.getElementById("view-suggestions").style.display = "flex";
+      document.getElementById("view-chat").style.display = "none";
+      loadSuggestions();
+    });
+
+    // ── message rendering ─────────────────────────────────────────────────────
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `chat-msg ${role}`;
+      div.textContent = text;
+
+      if (role === "assistant") {
+        const saveBtn = document.createElement("button");
+        saveBtn.className = "save-btn";
+        saveBtn.textContent = "Save as suggestion";
+        saveBtn.addEventListener("click", async () => {
+          await fetch("/api/suggestions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: text }),
+          });
+          saveBtn.textContent = "Saved";
+          saveBtn.classList.add("saved");
+          saveBtn.disabled = true;
+        });
+        div.appendChild(document.createElement("br"));
+        div.appendChild(saveBtn);
+      }
+
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return div;
+    }
+
+    function showTyping() {
+      const div = document.createElement("div");
+      div.className = "chat-typing";
+      div.id = "chat-typing";
+      div.textContent = "thinking…";
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function removeTyping() {
+      document.getElementById("chat-typing")?.remove();
+    }
+
+    // ── send message ──────────────────────────────────────────────────────────
+
+    async function sendMessage() {
+      if (streaming) return;
+      const text = chatInput.value.trim();
+      if (!text) return;
+
+      chatInput.value = "";
+      chatInput.style.height = "auto";
+      appendMessage("user", text);
+      chatHistory.push({ role: "user", content: text });
+
+      streaming = true;
+      chatSend.disabled = true;
+      showTyping();
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: chatHistory }),
+        });
+
+        removeTyping();
+
+        const msgDiv = appendMessage("assistant", "");
+        // Remove the save button while streaming
+        msgDiv.querySelector(".save-btn")?.remove();
+        msgDiv.querySelector("br")?.remove();
+
+        const reader  = res.body.getReader();
+        const decoder = new TextDecoder();
+        let full = "";
+        let buf  = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop();
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const payload = line.slice(6);
+            if (payload === "[DONE]") break;
+            try {
+              const { text: chunk, error } = JSON.parse(payload);
+              if (error) { msgDiv.textContent = "Error: " + error; break; }
+              full += chunk;
+              msgDiv.textContent = full;
+              chatMessages.scrollTop = chatMessages.scrollHeight;
+            } catch (_) {}
+          }
+        }
+
+        // Re-add save button after streaming
+        chatHistory.push({ role: "assistant", content: full });
+        const saveBtn = document.createElement("button");
+        saveBtn.className = "save-btn";
+        saveBtn.textContent = "Save as suggestion";
+        saveBtn.addEventListener("click", async () => {
+          await fetch("/api/suggestions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: full }),
+          });
+          saveBtn.textContent = "Saved";
+          saveBtn.classList.add("saved");
+          saveBtn.disabled = true;
+        });
+        msgDiv.appendChild(document.createElement("br"));
+        msgDiv.appendChild(saveBtn);
+
+      } catch (err) {
+        removeTyping();
+        appendMessage("assistant", "Error: " + err.message);
+      }
+
+      streaming = false;
+      chatSend.disabled = false;
+      chatInput.focus();
+    }
+
+    chatSend.addEventListener("click", sendMessage);
+    chatInput.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+
+    // ── greeting ──────────────────────────────────────────────────────────────
+
+    async function greetUser() {
+      chatHistory = [{ role: "user", content: "Hi! Give me a quick summary of my AI usage and one insight." }];
+      streaming = true;
+      chatSend.disabled = true;
+      showTyping();
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: chatHistory }),
+      });
+
+      removeTyping();
+      const msgDiv = appendMessage("assistant", "");
+      msgDiv.querySelector(".save-btn")?.remove();
+      msgDiv.querySelector("br")?.remove();
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let full = "";
+      let buf = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6);
+          if (payload === "[DONE]") break;
+          try {
+            const { text: chunk } = JSON.parse(payload);
+            full += chunk;
+            msgDiv.textContent = full;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+          } catch (_) {}
+        }
+      }
+
+      chatHistory.push({ role: "assistant", content: full });
+      const saveBtn = document.createElement("button");
+      saveBtn.className = "save-btn";
+      saveBtn.textContent = "Save as suggestion";
+      saveBtn.addEventListener("click", async () => {
+        await fetch("/api/suggestions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: full }),
+        });
+        saveBtn.textContent = "Saved";
+        saveBtn.classList.add("saved");
+        saveBtn.disabled = true;
+      });
+      msgDiv.appendChild(document.createElement("br"));
+      msgDiv.appendChild(saveBtn);
+
+      streaming = false;
+      chatSend.disabled = false;
+    }
+
+    // ── suggestions list ─────────────────────────────────────────────────────
+
+    async function loadSuggestions() {
+      const res  = await fetch("/api/suggestions");
+      const data = await res.json();
+      const list = document.getElementById("suggestions-list");
+      list.innerHTML = "";
+
+      if (!data.length) {
+        list.innerHTML = '<p class="no-suggestions">No suggestions saved yet.<br>Chat with the assistant and save its responses.</p>';
+        return;
+      }
+
+      data.forEach(s => {
+        const item = document.createElement("div");
+        item.className = "suggestion-item";
+        item.innerHTML = `
+          <div style="flex:1">
+            <p>${s.content}</p>
+            <p class="suggestion-date">${s.created_at.slice(0, 10)}</p>
+          </div>
+          <button class="del-btn" title="Delete">✕</button>
+        `;
+        item.querySelector(".del-btn").addEventListener("click", async () => {
+          await fetch(`/api/suggestions/${s.id}`, { method: "DELETE" });
+          item.remove();
+          if (!list.children.length) loadSuggestions();
+        });
+        list.appendChild(item);
+      });
+    }
   </script>
 </body>
 </html>

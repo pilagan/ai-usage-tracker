@@ -5,12 +5,18 @@ Then open: http://127.0.0.1:5000
 """
 
 import json
+import os
+from collections import defaultdict
 from datetime import date, timedelta
 
-from flask import Flask, jsonify, render_template, request
+import anthropic
+from dotenv import load_dotenv
+from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 import config
 import database
+
+load_dotenv()
 
 app = Flask(__name__)
 
@@ -23,6 +29,47 @@ TOOL_COLORS = {
 
 DEFAULT_COLOR = "#aaaaaa"
 
+
+def get_anthropic_client():
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        return None
+    return anthropic.Anthropic(api_key=key)
+
+
+def build_usage_context() -> str:
+    today = database.get_today_summary()
+    history = database.get_daily_breakdown(30)
+    suggestions = database.get_suggestions()
+
+    today_str = "\n".join(
+        f"  - {tool}: {round(secs / 60, 1)} minutes"
+        for tool, secs in today.items()
+    ) or "  No activity recorded today."
+
+    by_day: dict = defaultdict(dict)
+    for row in history:
+        by_day[row["day"]][row["tool"]] = round(row["seconds"] / 60, 1)
+
+    history_lines = []
+    for day in sorted(by_day)[-14:]:
+        tools_str = ", ".join(f"{t} {m}m" for t, m in by_day[day].items())
+        history_lines.append(f"  - {day}: {tools_str}")
+    history_str = "\n".join(history_lines) or "  No history yet."
+
+    saved_str = "\n".join(f"  - {s['content']}" for s in suggestions) or "  None saved yet."
+
+    return f"""Today ({date.today().isoformat()}):
+{today_str}
+
+Last 14 days:
+{history_str}
+
+Saved improvement suggestions:
+{saved_str}"""
+
+
+# ── routes ────────────────────────────────────────────────────────────────────
 
 @app.route("/")
 def index():
@@ -51,17 +98,11 @@ def api_history(days: int):
         days = 7
 
     rows = database.get_daily_breakdown(days)
-
-    # Build a sorted list of all dates in the range
     today = date.today()
     all_dates = [
         (today - timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)
     ]
-
-    # Collect all tools
     tools = sorted({r["tool"] for r in rows})
-
-    # Pivot: { date -> { tool -> minutes } }
     pivot: dict[str, dict[str, float]] = {d: {t: 0.0 for t in tools} for d in all_dates}
     for r in rows:
         if r["day"] in pivot:
@@ -75,7 +116,6 @@ def api_history(days: int):
         }
         for tool in tools
     ]
-
     return jsonify({"labels": all_dates, "datasets": datasets})
 
 
@@ -86,12 +126,10 @@ def api_range():
     if not start or not end:
         return jsonify({"error": "start and end required"}), 400
 
-    # Daily chart data
     rows = database.get_range_breakdown(start, end)
     tools = sorted({r["tool"] for r in rows})
 
-    # Fill every date in range
-    from datetime import date as _date, timedelta
+    from datetime import date as _date
     s, e = _date.fromisoformat(start), _date.fromisoformat(end)
     all_dates = [(s + timedelta(days=i)).isoformat() for i in range((e - s).days + 1)]
 
@@ -109,7 +147,6 @@ def api_range():
         for tool in tools
     ]
 
-    # Summary totals
     summary_rows = database.get_range_summary(start, end)
     total = sum(summary_rows.values())
     summary = [
@@ -129,6 +166,77 @@ def api_range():
         "total_seconds": total,
     })
 
+
+# ── chat ──────────────────────────────────────────────────────────────────────
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    client = get_anthropic_client()
+    if not client:
+        return jsonify({"error": "ANTHROPIC_API_KEY not set"}), 500
+
+    body     = request.get_json()
+    messages = body.get("messages", [])
+    if not messages:
+        return jsonify({"error": "no messages"}), 400
+
+    system = f"""You are an AI assistant embedded in a personal AI Usage Tracker dashboard.
+Your job is to help the user understand their AI tool usage patterns and suggest improvements.
+
+Current usage data:
+{build_usage_context()}
+
+Guidelines:
+- Be concise and conversational
+- Highlight interesting patterns or trends
+- When you suggest an improvement, end that specific suggestion with "(saveable)" so the user knows they can save it
+- Don't repeat data back verbatim — interpret and add insight"""
+
+    def generate():
+        try:
+            with client.messages.stream(
+                model="claude-opus-4-6",
+                max_tokens=1024,
+                system=system,
+                messages=messages,
+            ) as stream:
+                for text in stream.text_stream:
+                    yield f"data: {json.dumps({'text': text})}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+# ── suggestions ───────────────────────────────────────────────────────────────
+
+@app.route("/api/suggestions", methods=["GET"])
+def api_suggestions_get():
+    return jsonify(database.get_suggestions())
+
+
+@app.route("/api/suggestions", methods=["POST"])
+def api_suggestions_post():
+    body = request.get_json()
+    content = (body or {}).get("content", "").strip()
+    if not content:
+        return jsonify({"error": "content required"}), 400
+    database.save_suggestion(content)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/suggestions/<int:suggestion_id>", methods=["DELETE"])
+def api_suggestions_delete(suggestion_id: int):
+    database.delete_suggestion(suggestion_id)
+    return jsonify({"ok": True})
+
+
+# ── main ──────────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
     database.init_db()

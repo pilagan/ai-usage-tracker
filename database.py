@@ -20,6 +20,36 @@ def init_db():
                 tool      TEXT    NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS suggestions (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT    NOT NULL,
+                content    TEXT    NOT NULL
+            )
+        """)
+        conn.commit()
+
+
+def save_suggestion(content: str):
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO suggestions (created_at, content) VALUES (?, ?)",
+            (datetime.now().isoformat(timespec="seconds"), content),
+        )
+        conn.commit()
+
+
+def get_suggestions():
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, created_at, content FROM suggestions ORDER BY created_at DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_suggestion(suggestion_id: int):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM suggestions WHERE id = ?", (suggestion_id,))
         conn.commit()
 
 
