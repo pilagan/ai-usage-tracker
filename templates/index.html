@@ -8,35 +8,44 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    html, body {
+      height: 100%;
+    }
+
     body {
       font-family: "Segoe UI", system-ui, sans-serif;
       background: #0d0d0f;
       color: #e8e8f0;
-      min-height: 100vh;
-      padding: 2rem;
+      height: 100vh;
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
 
     h1 {
-      font-size: 1.5rem;
+      font-size: 1.2rem;
       font-weight: 600;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.1rem;
       color: #fff;
     }
 
     .subtitle {
-      font-size: 0.875rem;
+      font-size: 0.8rem;
       color: #888;
-      margin-bottom: 2rem;
+      margin-bottom: 0.75rem;
     }
 
     .grid {
       display: grid;
-      grid-template-columns: 280px 1fr;
-      gap: 1.25rem;
-      margin-bottom: 1.25rem;
+      grid-template-columns: 220px 1fr 1fr;
+      gap: 1rem;
+      flex: 1;
+      min-height: 0;
     }
 
-    @media (max-width: 760px) {
+    @media (max-width: 900px) {
+      body { overflow: auto; height: auto; }
       .grid { grid-template-columns: 1fr; }
     }
 
@@ -44,38 +53,42 @@
       background: #17171c;
       border: 1px solid #2a2a35;
       border-radius: 12px;
-      padding: 1.25rem 1.5rem;
+      padding: 1rem 1.25rem;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
     }
 
     .card h2 {
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: #666;
-      margin-bottom: 1rem;
+      margin-bottom: 0.6rem;
+      flex-shrink: 0;
     }
 
     /* Today panel */
     #total-time {
-      font-size: 2.5rem;
+      font-size: 2rem;
       font-weight: 700;
       color: #fff;
       line-height: 1;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.15rem;
     }
 
     #total-label {
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       color: #666;
-      margin-bottom: 1.25rem;
+      margin-bottom: 0.75rem;
     }
 
     .breakdown-item {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
-      margin-bottom: 0.6rem;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
     }
 
     .swatch {
@@ -99,24 +112,20 @@
     /* Donut chart */
     .donut-wrap {
       position: relative;
-      max-width: 160px;
-      margin: 0 auto 1.25rem;
-    }
-
-    /* History section */
-    .history-card {
-      grid-column: 1 / -1;
+      max-width: 120px;
+      margin: 0 auto 0.75rem;
     }
 
     .tab-bar {
       display: flex;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
+      gap: 0.4rem;
+      margin-bottom: 0.6rem;
+      flex-shrink: 0;
     }
 
     .tab {
-      font-size: 0.8rem;
-      padding: 0.3rem 0.75rem;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
       border-radius: 6px;
       border: 1px solid #2a2a35;
       background: transparent;
@@ -138,20 +147,16 @@
     }
 
     /* Date range section */
-    .range-card {
-      margin-top: 0;
-    }
-
     .range-controls {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.5rem;
       flex-wrap: wrap;
-      margin-bottom: 1.25rem;
+      flex-shrink: 0;
     }
 
     .range-controls label {
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       color: #888;
     }
 
@@ -160,8 +165,8 @@
       border: 1px solid #2a2a35;
       border-radius: 6px;
       color: #e8e8f0;
-      font-size: 0.85rem;
-      padding: 0.3rem 0.6rem;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.4rem;
       cursor: pointer;
     }
 
@@ -185,25 +190,27 @@
 
     .range-summary {
       display: flex;
-      gap: 1rem;
+      gap: 0.5rem;
       flex-wrap: wrap;
-      margin-bottom: 1.25rem;
+      margin-bottom: 0.5rem;
+      flex-shrink: 0;
     }
 
     .range-summary-item {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      font-size: 0.875rem;
+      gap: 0.4rem;
+      font-size: 0.8rem;
       background: #0d0d0f;
-      border-radius: 8px;
-      padding: 0.4rem 0.75rem;
+      border-radius: 6px;
+      padding: 0.25rem 0.6rem;
     }
 
     .range-total {
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       color: #888;
-      margin-bottom: 1rem;
+      margin-bottom: 0.4rem;
+      flex-shrink: 0;
     }
 
     .range-total span {
@@ -233,37 +240,41 @@
     <!-- Trend chart -->
     <div class="card">
       <h2>Trend</h2>
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.6rem; flex-shrink:0">
         <div class="tab-bar" style="margin-bottom:0">
-          <button class="tab active" data-days="7">7 days</button>
-          <button class="tab" data-days="14">14 days</button>
-          <button class="tab" data-days="30">30 days</button>
+          <button class="tab active" data-days="7">7d</button>
+          <button class="tab" data-days="14">14d</button>
+          <button class="tab" data-days="30">30d</button>
         </div>
         <div class="tab-bar" style="margin-bottom:0">
           <button class="tab chart-type active" data-type="bar">Bar</button>
           <button class="tab chart-type" data-type="area">Area</button>
         </div>
       </div>
-      <canvas id="bar-chart" height="220"></canvas>
+      <div style="flex:1; min-height:0; position:relative">
+        <canvas id="bar-chart"></canvas>
+      </div>
       <div id="bar-no-data" class="no-data" style="display:none">No history yet.</div>
     </div>
 
-  </div>
-
-  <!-- Date range explorer -->
-  <div class="card range-card">
-    <h2>Custom Date Range</h2>
-    <div class="range-controls">
-      <label>From</label>
-      <input type="date" id="range-start" />
-      <label>To</label>
-      <input type="date" id="range-end" />
-      <button class="btn" id="range-apply">Apply</button>
+    <!-- Date range explorer -->
+    <div class="card">
+      <h2>Date Range</h2>
+      <div class="range-controls" style="margin-bottom:0.6rem">
+        <label>From</label>
+        <input type="date" id="range-start" />
+        <label>To</label>
+        <input type="date" id="range-end" />
+        <button class="btn" id="range-apply">Apply</button>
+      </div>
+      <div id="range-total" class="range-total" style="display:none"></div>
+      <div id="range-summary" class="range-summary"></div>
+      <div style="flex:1; min-height:0; position:relative">
+        <canvas id="range-chart" style="display:none"></canvas>
+      </div>
+      <div id="range-no-data" class="no-data" style="display:none">No data for this range.</div>
     </div>
-    <div id="range-total" class="range-total" style="display:none"></div>
-    <div id="range-summary" class="range-summary"></div>
-    <canvas id="range-chart" height="200" style="display:none"></canvas>
-    <div id="range-no-data" class="no-data" style="display:none">No data for this range.</div>
+
   </div>
 
   <script>
@@ -388,6 +399,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           scales: {
             x: {
               stacked: true,
@@ -481,6 +493,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           scales: {
             x: {
               stacked: true,
