@@ -167,6 +167,61 @@ def api_range():
     })
 
 
+# ── projects ──────────────────────────────────────────────────────────────────
+
+@app.route("/projects")
+def projects_page():
+    return render_template("projects.html")
+
+
+@app.route("/api/projects/summary")
+def api_projects_summary():
+    days = request.args.get("days", 0, type=int)
+    rows = database.get_project_summary(days)
+    return jsonify([
+        {**r, "minutes": round(r["seconds"] / 60, 1)}
+        for r in rows
+    ])
+
+
+@app.route("/api/projects/sessions")
+def api_projects_sessions():
+    sessions = database.get_recent_sessions()
+    return jsonify([
+        {**s, "minutes": round(s["seconds"] / 60, 1)}
+        for s in sessions
+    ])
+
+
+@app.route("/api/projects/active")
+def api_projects_active():
+    manual  = database.get_active_manual_session()
+    vscode  = database.get_active_vscode_session()
+    return jsonify({"manual": manual, "vscode": vscode})
+
+
+@app.route("/api/projects/start", methods=["POST"])
+def api_projects_start():
+    name = (request.get_json() or {}).get("name", "").strip()
+    if not name:
+        return jsonify({"error": "name required"}), 400
+    # Stop any existing manual session first
+    existing = database.get_active_manual_session()
+    if existing:
+        database.end_project_session(existing["id"])
+    sid = database.start_project_session(name, source="manual")
+    return jsonify({"id": sid, "name": name})
+
+
+@app.route("/api/projects/stop", methods=["POST"])
+def api_projects_stop():
+    session = database.get_active_manual_session()
+    if not session:
+        return jsonify({"error": "no active session"}), 404
+    database.end_project_session(session["id"])
+    return jsonify({"ok": True})
+
+
 # ── chat ──────────────────────────────────────────────────────────────────────
 
 @app.route("/api/chat", methods=["POST"])

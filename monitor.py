@@ -51,6 +51,25 @@ def get_active_window():
         return None, ""
 
 
+def extract_vscode_project(title: str) -> str | None:
+    """Extract the project folder name from a VS Code window title.
+
+    VS Code title formats:
+      filename.ext — projectname — Visual Studio Code
+      ● filename.ext — projectname — Visual Studio Code   (unsaved)
+      projectname — Visual Studio Code
+      Visual Studio Code
+    """
+    title = title.strip().lstrip("●").strip()
+    for sep in [" \u2014 ", " - "]:          # em-dash first, then hyphen
+        parts = [p.strip() for p in title.split(sep)]
+        if len(parts) >= 2 and parts[-1] == "Visual Studio Code":
+            candidate = parts[-2]
+            if candidate and candidate != "Visual Studio Code":
+                return candidate
+    return None
+
+
 def classify(process_name: str, window_title: str) -> str | None:
     """Return the matching tool name, or None if not an AI tool."""
     pname = (process_name or "").lower()
@@ -75,8 +94,10 @@ def run():
     database.init_db()
     log.info("Monitor started — polling every %ds", config.POLL_INTERVAL)
 
-    last_tool = None
-    was_idle = False
+    last_tool        = None
+    was_idle         = False
+    vscode_project   = None   # currently detected VS Code project
+    vscode_session_id = None  # DB id of the open VS Code project session
 
     while True:
         idle = get_idle_seconds()
@@ -85,6 +106,11 @@ def run():
             if not was_idle:
                 log.info("User idle (%.0fs) — pausing tracking", idle)
                 was_idle = True
+                # Close any open VS Code project session on idle
+                if vscode_session_id:
+                    database.end_project_session(vscode_session_id)
+                    vscode_session_id = None
+                    vscode_project = None
             last_tool = None
             time.sleep(config.POLL_INTERVAL)
             continue
@@ -95,6 +121,25 @@ def run():
 
         pname, title = get_active_window()
         tool = classify(pname, title)
+
+        # ── VS Code project auto-detection ────────────────────────────────
+        if tool == "VS Code":
+            project = extract_vscode_project(title)
+            if project != vscode_project:
+                # Project changed — close old session, open new one
+                if vscode_session_id:
+                    database.end_project_session(vscode_session_id)
+                    vscode_session_id = None
+                vscode_project = project
+                if project:
+                    vscode_session_id = database.start_project_session(project, source="vscode")
+                    log.info("VS Code project: %r", project)
+        else:
+            # VS Code no longer active — close session
+            if vscode_session_id:
+                database.end_project_session(vscode_session_id)
+                vscode_session_id = None
+                vscode_project = None
 
         if tool:
             if tool != last_tool:

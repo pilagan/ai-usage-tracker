@@ -27,7 +27,97 @@ def init_db():
                 content    TEXT    NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS project_sessions (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_name TEXT    NOT NULL,
+                start_time   TEXT    NOT NULL,
+                end_time     TEXT,
+                source       TEXT    NOT NULL DEFAULT 'manual'
+            )
+        """)
         conn.commit()
+
+
+# ── project sessions ──────────────────────────────────────────────────────────
+
+def start_project_session(name: str, source: str = "manual") -> int:
+    with get_conn() as conn:
+        cur = conn.execute(
+            "INSERT INTO project_sessions (project_name, start_time, source) VALUES (?, ?, ?)",
+            (name, datetime.now().isoformat(timespec="seconds"), source),
+        )
+        conn.commit()
+        return cur.lastrowid
+
+
+def end_project_session(session_id: int):
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE project_sessions SET end_time = ? WHERE id = ?",
+            (datetime.now().isoformat(timespec="seconds"), session_id),
+        )
+        conn.commit()
+
+
+def end_all_vscode_sessions():
+    """Close any open VS Code auto-detected sessions (called on project change)."""
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE project_sessions SET end_time = ? WHERE source = 'vscode' AND end_time IS NULL",
+            (datetime.now().isoformat(timespec="seconds"),),
+        )
+        conn.commit()
+
+
+def get_active_manual_session():
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM project_sessions WHERE source = 'manual' AND end_time IS NULL ORDER BY start_time DESC LIMIT 1"
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_active_vscode_session():
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM project_sessions WHERE source = 'vscode' AND end_time IS NULL ORDER BY start_time DESC LIMIT 1"
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_project_summary(days: int = 0):
+    """Total seconds per project. days=0 means all time."""
+    cutoff = (date.today() - timedelta(days=days - 1)).isoformat() if days else None
+    query = """
+        SELECT project_name,
+               CAST(SUM(
+                   (JULIANDAY(COALESCE(end_time, DATETIME('now'))) - JULIANDAY(start_time)) * 86400
+               ) AS INTEGER) AS seconds
+        FROM project_sessions
+        {where}
+        GROUP BY project_name
+        ORDER BY seconds DESC
+    """
+    where = f"WHERE DATE(start_time) >= '{cutoff}'" if cutoff else ""
+    with get_conn() as conn:
+        rows = conn.execute(query.format(where=where)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_recent_sessions(limit: int = 50):
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, project_name, start_time, end_time, source,
+                   CAST((JULIANDAY(COALESCE(end_time, DATETIME('now'))) - JULIANDAY(start_time)) * 86400 AS INTEGER) AS seconds
+            FROM project_sessions
+            ORDER BY start_time DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def save_suggestion(content: str):

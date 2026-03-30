@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Projects — AI Usage Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0d0d0f;
+      color: #e8e8f0;
+    }
+
+    body {
+      height: 100vh;
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .header {
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .header a {
+      font-size: 0.8rem;
+      color: #666;
+      text-decoration: none;
+    }
+
+    .header a:hover { color: #aaa; }
+
+    h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      grid-template-rows: auto 1fr;
+      gap: 1rem;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .card {
+      background: #17171c;
+      border: 1px solid #2a2a35;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .card h2 {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #666;
+      margin-bottom: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    /* Active sessions */
+    .active-card { grid-column: 1; }
+
+    .session-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      background: #0d0d0f;
+      border-radius: 8px;
+      margin-bottom: 0.5rem;
+      font-size: 0.82rem;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.active { background: #4ec9b0; animation: pulse 1.5s infinite; }
+    .dot.idle   { background: #444; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    .session-name { flex: 1; font-weight: 500; }
+    .session-source {
+      font-size: 0.7rem;
+      color: #555;
+      background: #1e1e28;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+    }
+    .session-elapsed { font-size: 0.75rem; color: #888; }
+
+    /* Manual timer */
+    .timer-controls {
+      margin-top: auto;
+      padding-top: 0.75rem;
+      border-top: 1px solid #2a2a35;
+      flex-shrink: 0;
+    }
+
+    .timer-controls label {
+      font-size: 0.75rem;
+      color: #888;
+      display: block;
+      margin-bottom: 0.3rem;
+    }
+
+    .timer-row {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .timer-row input {
+      flex: 1;
+      background: #0d0d0f;
+      border: 1px solid #2a2a35;
+      border-radius: 6px;
+      color: #e8e8f0;
+      font-size: 0.82rem;
+      padding: 0.35rem 0.6rem;
+    }
+
+    .timer-row input:focus { outline: none; border-color: #555; }
+
+    .btn {
+      font-size: 0.78rem;
+      padding: 0.35rem 0.8rem;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.35; cursor: default; }
+    .btn-start { background: #4ec9b0; color: #0d0d0f; }
+    .btn-stop  { background: #e05555; color: #fff; }
+
+    /* Chart card */
+    .chart-card {
+      grid-column: 2;
+      grid-row: 1 / 3;
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid #2a2a35;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+    }
+
+    .tab.active, .tab:hover { background: #2a2a35; color: #fff; }
+
+    .chart-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Sessions table */
+    .sessions-card {
+      grid-column: 1;
+      overflow: hidden;
+    }
+
+    .sessions-scroll {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    th {
+      text-align: left;
+      color: #555;
+      font-weight: 500;
+      padding: 0.25rem 0.4rem;
+      border-bottom: 1px solid #2a2a35;
+      position: sticky;
+      top: 0;
+      background: #17171c;
+    }
+
+    td {
+      padding: 0.3rem 0.4rem;
+      color: #ccc;
+      border-bottom: 1px solid #1e1e28;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 120px;
+    }
+
+    .badge {
+      font-size: 0.65rem;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      background: #1e1e28;
+      color: #666;
+    }
+
+    .badge.vscode  { color: #4ec9b0; }
+    .badge.manual  { color: #c97cf8; }
+
+    .no-data {
+      text-align: center;
+      color: #555;
+      font-size: 0.82rem;
+      padding: 2rem 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <a href="/">&larr; Dashboard</a>
+    <h1>Projects</h1>
+  </div>
+
+  <div class="grid">
+
+    <!-- Active sessions + manual timer -->
+    <div class="card active-card">
+      <h2>Active Sessions</h2>
+
+      <div id="active-manual" class="session-indicator" style="display:none">
+        <span class="dot active"></span>
+        <span class="session-name" id="manual-name">—</span>
+        <span class="session-source">manual</span>
+      </div>
+      <div id="active-manual-none" class="session-indicator">
+        <span class="dot idle"></span>
+        <span style="color:#555">No manual session</span>
+      </div>
+
+      <div id="active-vscode" class="session-indicator" style="display:none">
+        <span class="dot active"></span>
+        <span class="session-name" id="vscode-name">—</span>
+        <span class="session-source">VS Code</span>
+      </div>
+      <div id="active-vscode-none" class="session-indicator">
+        <span class="dot idle"></span>
+        <span style="color:#555">No VS Code project detected</span>
+      </div>
+
+      <div class="timer-controls">
+        <label>Start manual project timer</label>
+        <div class="timer-row">
+          <input type="text" id="project-name-input" placeholder="Project name…" />
+          <button class="btn btn-start" id="btn-start">Start</button>
+        </div>
+        <div style="margin-top:0.4rem">
+          <button class="btn btn-stop" id="btn-stop" style="width:100%; display:none">Stop session</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card chart-card">
+      <h2>Time per Project</h2>
+      <div class="tab-bar">
+        <button class="tab active" data-days="0">All time</button>
+        <button class="tab" data-days="7">7 days</button>
+        <button class="tab" data-days="30">30 days</button>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="project-chart"></canvas>
+        <div id="chart-no-data" class="no-data" style="display:none">No project sessions recorded yet.</div>
+      </div>
+    </div>
+
+    <!-- Recent sessions -->
+    <div class="card sessions-card">
+      <h2>Recent Sessions</h2>
+      <div class="sessions-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Duration</th>
+              <th>Source</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="sessions-body">
+            <tr><td colspan="4" class="no-data">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function fmtMins(m) {
+      const h = Math.floor(m / 60), mn = Math.round(m % 60);
+      return h ? `${h}h ${mn}m` : `${mn}m`;
+    }
+
+    function fmtSecs(s) { return fmtMins(s / 60); }
+
+    // ── chart ─────────────────────────────────────────────────────────────────
+
+    let chart = null;
+    let activeDays = 0;
+
+    const PROJECT_COLORS = [
+      "#c97cf8","#4ec9b0","#f5a623","#7cb9e8",
+      "#e05555","#f0c060","#60c0f0","#90e090",
+    ];
+
+    async function loadChart(days) {
+      const res  = await fetch(`/api/projects/summary?days=${days}`);
+      const data = await res.json();
+
+      const canvas = document.getElementById("project-chart");
+      const noData = document.getElementById("chart-no-data");
+
+      if (!data.length) {
+        canvas.style.display = "none";
+        noData.style.display = "block";
+        return;
+      }
+
+      canvas.style.display = "block";
+      noData.style.display = "none";
+
+      if (chart) chart.destroy();
+
+      chart = new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels:   data.map(d => d.project_name),
+          datasets: [{
+            label: "Minutes",
+            data:  data.map(d => d.minutes),
+            backgroundColor: data.map((_, i) => PROJECT_COLORS[i % PROJECT_COLORS.length]),
+            borderRadius: 4,
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ` ${fmtMins(ctx.parsed.x)}` } }
+          },
+          scales: {
+            x: {
+              grid: { color: "#1e1e28" },
+              ticks: { color: "#666", font: { size: 11 }, callback: v => fmtMins(v) }
+            },
+            y: {
+              grid: { color: "#1e1e28" },
+              ticks: { color: "#ccc", font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    document.querySelectorAll(".tab[data-days]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab[data-days]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeDays = parseInt(btn.dataset.days);
+        loadChart(activeDays);
+      });
+    });
+
+    // ── active sessions ───────────────────────────────────────────────────────
+
+    async function loadActive() {
+      const res  = await fetch("/api/projects/active");
+      const data = await res.json();
+
+      const manualEl     = document.getElementById("active-manual");
+      const manualNone   = document.getElementById("active-manual-none");
+      const manualName   = document.getElementById("manual-name");
+      const btnStop      = document.getElementById("btn-stop");
+
+      if (data.manual) {
+        manualEl.style.display   = "flex";
+        manualNone.style.display = "none";
+        manualName.textContent   = data.manual.project_name;
+        btnStop.style.display    = "block";
+      } else {
+        manualEl.style.display   = "none";
+        manualNone.style.display = "flex";
+        btnStop.style.display    = "none";
+      }
+
+      const vscodeEl   = document.getElementById("active-vscode");
+      const vscodeNone = document.getElementById("active-vscode-none");
+      const vscodeName = document.getElementById("vscode-name");
+
+      if (data.vscode) {
+        vscodeEl.style.display   = "flex";
+        vscodeNone.style.display = "none";
+        vscodeName.textContent   = data.vscode.project_name;
+      } else {
+        vscodeEl.style.display   = "none";
+        vscodeNone.style.display = "flex";
+      }
+    }
+
+    // ── sessions table ────────────────────────────────────────────────────────
+
+    async function loadSessions() {
+      const res  = await fetch("/api/projects/sessions");
+      const data = await res.json();
+      const body = document.getElementById("sessions-body");
+      body.innerHTML = "";
+
+      if (!data.length) {
+        body.innerHTML = '<tr><td colspan="4" class="no-data">No sessions yet.</td></tr>';
+        return;
+      }
+
+      data.forEach(s => {
+        const tr = document.createElement("tr");
+        const date = s.start_time.slice(0, 10);
+        const active = !s.end_time ? " 🟢" : "";
+        tr.innerHTML = `
+          <td title="${s.project_name}">${s.project_name}${active}</td>
+          <td>${fmtSecs(s.seconds)}</td>
+          <td><span class="badge ${s.source}">${s.source}</span></td>
+          <td>${date}</td>
+        `;
+        body.appendChild(tr);
+      });
+    }
+
+    // ── manual controls ───────────────────────────────────────────────────────
+
+    document.getElementById("btn-start").addEventListener("click", async () => {
+      const name = document.getElementById("project-name-input").value.trim();
+      if (!name) return;
+      await fetch("/api/projects/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      document.getElementById("project-name-input").value = "";
+      refresh();
+    });
+
+    document.getElementById("btn-stop").addEventListener("click", async () => {
+      await fetch("/api/projects/stop", { method: "POST" });
+      refresh();
+    });
+
+    document.getElementById("project-name-input").addEventListener("keydown", e => {
+      if (e.key === "Enter") document.getElementById("btn-start").click();
+    });
+
+    // ── init ──────────────────────────────────────────────────────────────────
+
+    function refresh() {
+      loadActive();
+      loadSessions();
+      loadChart(activeDays);
+    }
+
+    refresh();
+    setInterval(refresh, 15_000);
+  </script>
+</body>
+</html>
